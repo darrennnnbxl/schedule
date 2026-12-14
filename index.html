@@ -146,11 +146,14 @@ input[type=text]{font:16px Figtree,sans-serif;padding:10px 12px;border-radius:10
     <label for="eid">職工編號</label>
     <input type="text" id="eid" value="1504M0941" autocomplete="off">
     <br><button type="button" class="ghost" id="reset">清除已上傳的資料</button>
-    <label for="hol" style="margin-top:22px;font-weight:700">新增國定假日</label>
-    <p>已內建 115、116 年。之後的年度，等人事行政總處公布新年度的辦公日曆表後，在這裡每行輸入一天：日期＋空格＋節日名稱，例如「2028/1/1 元旦」，按「儲存假日」就會在月曆上變紅字並顯示節日名稱。也可以選擇一個這樣寫好的 .txt 或 .csv 檔。</p>
+    <label style="margin-top:22px;font-weight:700">國定假日</label>
+    <p>已內建 115、116 年。之後每年人事行政總處公布新年度的「政府行政機關辦公日曆表」Excel 後，用下面的按鈕上傳，網頁會自動讀出放假日（日曆表上有底色的日子），在月曆上變紅字並顯示節日名稱。</p>
+    <label class="file" style="margin-top:4px">上傳辦公日曆表 Excel<input type="file" id="hx" accept=".xlsx,.xlsm"></label>
+    <div id="hyears" style="font-size:14px;color:var(--mute);margin-top:8px"></div>
+    <p style="margin-top:14px">也可以手動修改：每行一天，日期＋空格＋節日名稱，例如「2028/1/1 元旦」，再按「儲存假日」。</p>
     <textarea id="hol" rows="6" placeholder="2028/1/1 元旦&#10;2028/1/25 除夕"></textarea>
     <br><button type="button" class="ghost" id="hsave">儲存假日</button>
-    <label class="ghost" style="display:inline-flex;align-items:center;position:relative;cursor:pointer">選擇檔案<input type="file" id="hf" accept=".txt,.csv" style="position:absolute;opacity:0;width:1px;height:1px"></label>
+    <label class="ghost" style="display:inline-flex;align-items:center;position:relative;cursor:pointer">選擇文字檔<input type="file" id="hf" accept=".txt,.csv" style="position:absolute;opacity:0;width:1px;height:1px"></label>
     <div id="hmsg" role="status" style="font-size:14px;margin-top:6px"></div>
   </details>
 </main>
@@ -164,7 +167,7 @@ const WD='日一二三四五六';
 const HOL={
 '2026-01-01':'元旦','2026-02-14':'春節','2026-02-15':'除夕前一日','2026-02-16':'除夕','2026-02-17':'春節初一','2026-02-18':'春節初二','2026-02-19':'春節初三','2026-02-20':'春節補假','2026-02-27':'和平紀念日補假','2026-02-28':'和平紀念日','2026-04-03':'兒童節補假','2026-04-04':'兒童節','2026-04-05':'清明節','2026-04-06':'清明節補假','2026-05-01':'勞動節','2026-06-19':'端午節','2026-09-25':'中秋節','2026-09-28':'教師節','2026-10-09':'國慶日補假','2026-10-10':'國慶日','2026-10-25':'光復節','2026-10-26':'光復節補假','2026-12-25':'行憲紀念日',
 '2027-01-01':'元旦','2027-02-04':'除夕前一日','2027-02-05':'除夕','2027-02-06':'春節初一','2027-02-07':'春節初二','2027-02-08':'春節初三','2027-02-09':'春節補假','2027-02-10':'春節補假','2027-02-28':'和平紀念日','2027-03-01':'和平紀念日補假','2027-04-04':'兒童節','2027-04-05':'清明節','2027-04-06':'兒童節補假','2027-04-30':'勞動節補假','2027-05-01':'勞動節','2027-06-09':'端午節','2027-09-15':'中秋節','2027-09-28':'教師節','2027-10-10':'國慶日','2027-10-11':'國慶日補假','2027-10-25':'光復節','2027-12-24':'行憲紀念日補假','2027-12-25':'行憲紀念日','2027-12-31':'元旦補假'};
-const hol=k=>HOLU[k]||HOL[k];
+const hol=k=>HOLU[k]||(HOLY.includes(+k.slice(0,4))?undefined:HOL[k]);
 const red=x=>x.wd===0||x.wd===6||!!hol(x.k);
 
 const $=id=>document.getElementById(id);
@@ -174,6 +177,7 @@ const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 let HOLU=ls.get('holidays')||{};
+let HOLY=ls.get('holyears')||[];
 let store=ls.get('shifts')||{};
 const base=id=>!id||id===ME?BUILTIN:{};
 let data={},months=[];
@@ -308,7 +312,7 @@ function saveHol(txt){
     if(!m){bad++;continue}
     out[m[1]+'-'+pad(+m[2])+'-'+pad(+m[3])]=(m[4]||'國定假日').replace(/^["']|["']$/g,'').trim()||'國定假日';
   }
-  HOLU=out;ls.set('holidays',HOLU);$('hol').value=holText();render();
+  HOLU=out;ls.set('holidays',HOLU);$('hol').value=holText();showYears();render();
   $('hmsg').textContent='已儲存 '+Object.keys(out).length+' 天'+(bad?'，有 '+bad+' 行看不懂已略過（格式：2028/1/1 元旦）':'')+'。';
 }
 $('hsave').addEventListener('click',()=>saveHol($('hol').value));
@@ -316,6 +320,83 @@ $('hf').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)retu
 $('reset').addEventListener('click',()=>{store={};try{localStorage.removeItem('shifts')}catch(e){}
   $('eid').value=ME;$('who').textContent=ME+' 林秉賢';rebuild();if(!months.includes(cur))cur=months[months.length-1];render();renderNext();$('msg').textContent='已清除上傳的資料，回到內建班表。'});
 
+function parseHolWB(wb){
+  const ws=wb.Sheets[wb.SheetNames[0]];
+  const R=XLSX.utils.decode_range(ws['!ref']);
+  const cell=(r,c)=>ws[XLSX.utils.encode_cell({r,c})];
+  const val=(r,c)=>{const x=cell(r,c);return x&&x.v!=null?String(x.v).trim():''};
+  const fill=(r,c)=>{const s=(cell(r,c)||{}).s;return s&&s.patternType&&s.patternType!=='none'&&s.fgColor&&s.fgColor.rgb?String(s.fgColor.rgb).slice(-6).toUpperCase():''};
+  let year=null,legend='';const heads=[];
+  for(let r=R.s.r;r<=R.e.r;r++)for(let c=R.s.c;c<=R.e.c;c++){
+    const v=val(r,c);if(!v)continue;
+    if(!year){const m=v.match(/西元\s*(\d{4})/)||v.match(/民國\s*(\d{2,3})\s*年/);if(m)year=m[1].length===4?+m[1]:+m[1]+1911}
+    if(v==='放假日')for(let k=1;k<=3;k++){const f=fill(r,c-k);if(f){legend=f;break}}
+    if(v==='日'&&val(r,c+1)==='一'&&val(r,c+6)==='六')heads.push({r,c});
+  }
+  if(!year)throw new Error('找不到年份（標題要有「西元XXXX年」或「民國XXX年」）');
+  heads.sort((a,b)=>a.r-b.r||a.c-b.c);
+  if(heads.length!==12)throw new Error('找不到 12 個月的月曆（找到 '+heads.length+' 個）');
+  const isHol=(r,c)=>{const f=fill(r,c);return legend?f===legend:!!f&&f!=='FFFFFF'};
+  const pad=n=>String(n).padStart(2,'0');
+  const days=[];
+  heads.forEach((h,i)=>{
+    const m=i+1;const next=heads.find((x,j)=>j>i&&x.c===h.c);const end=next?next.r:h.r+16;
+    for(let r=h.r+1;r<end;r++)for(let c=h.c;c<=h.c+6;c++){
+      const x=cell(r,c);if(!x||typeof x.v!=='number'||x.v<1||x.v>31)continue;
+      days.push({k:year+'-'+pad(m)+'-'+pad(x.v),m,d:x.v,lunar:val(r+1,c),hol:isHol(r,c)});
+    }
+  });
+  const T=k=>{const [y,m,d]=k.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5};
+  const FIX={'01-01':'元旦','02-28':'和平紀念日','04-04':'兒童節','05-01':'勞動節','09-28':'教師節','10-10':'國慶日','10-25':'光復節','12-25':'行憲紀念日','12-31':'元旦補假'};
+  const cny=days.find(x=>/^正月/.test(x.lunar));
+  const named={};
+  for(const x of days){
+    if(!x.hol)continue;
+    let n=FIX[x.k.slice(5)]||'';
+    if(!n&&/節$/.test(x.lunar))n=x.lunar;
+    if(!n&&x.lunar==='清明')n='清明節';
+    if(!n&&cny){const df=T(x.k)-T(cny.k);
+      n={'-2':'除夕前一日','-1':'除夕','0':'春節初一','1':'春節初二','2':'春節初三'}[df]||'';
+      if(!n&&df>=-4&&df<=7)n=new Date(T(x.k)*864e5).getUTCDay()%6===0?'春節':'春節補假';}
+    if(n)named[x.k]=n;
+  }
+  const out={};
+  for(const x of days){
+    if(!x.hol)continue;
+    const wd=new Date(T(x.k)*864e5).getUTCDay();
+    if(named[x.k]){out[x.k]=named[x.k];continue}
+    if(wd===0||wd===6)continue;
+    let best='';
+    for(let o=1;o<=3&&!best;o++)for(const s of [-1,1]){const k2=new Date((T(x.k)+s*o)*864e5).toISOString().slice(0,10);if(named[k2]){best=named[k2].replace(/補假$/,'')+'補假';break}}
+    out[x.k]=best||'放假日';
+  }
+  return{year,days:out};
+}
+
+function showYears(){
+  const ys=[...new Set([...Object.keys(HOL),...Object.keys(HOLU)].map(k=>+k.slice(0,4)))].sort();
+  $('hyears').textContent='目前有假日資料的年度：'+ys.map(y=>(y-1911)+' 年'+(HOLY.includes(y)?'（已用上傳的日曆表）':'')).join('、');
+}
+showYears();
+$('hx').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;const msg=$('hmsg');
+  try{
+    msg.textContent='讀取中…';
+    await loadXLSX();
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellStyles:true});
+    const r=parseHolWB(wb);
+    const n=Object.keys(r.days).length;
+    if(!n)throw new Error('沒有找到放假日的底色');
+    for(const k of Object.keys(HOLU))if(+k.slice(0,4)===r.year)delete HOLU[k];
+    Object.assign(HOLU,r.days);
+    if(!HOLY.includes(r.year))HOLY.push(r.year);
+    ls.set('holidays',HOLU);ls.set('holyears',HOLY);
+    $('hol').value=holText();showYears();render();
+    const wk=Object.keys(r.days).filter(k=>{const [y,m,d]=k.split('-').map(Number);const w=new Date(y,m-1,d).getDay();return w>0&&w<6}).length;
+    msg.textContent='已讀取 '+(r.year-1911)+' 年（'+r.year+'）的國定假日：共 '+n+' 天，其中平日放假 '+wk+' 天。';
+  }catch(err){msg.textContent='讀取失敗：'+err.message}
+  e.target.value='';
+});
 function loadXLSX(){
   return new Promise((ok,bad)=>{if(window.XLSX)return ok();const s=document.createElement('script');
     s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>bad(new Error('無法載入 Excel 讀取元件，請確認網路連線'));document.head.appendChild(s)});
