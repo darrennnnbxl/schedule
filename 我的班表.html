@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的班表</title>
+<meta name="claude:search" content="個人排班查詢頁面，可切換月曆格子與清單檢視，列出每天的上班時間、時數與上班地點（崁頂、漁人碼頭），並標示下一班。每月可上傳新的排班 Excel 檔自動產生班表。像一張手機友善的班表月曆。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#5d6570,#9aa3ad);
+--line:light-dark(#e6e8ec,#262b33);--soft:light-dark(#f4f5f7,#171b22);
+--g:#00a05a;--b:#0a5cff;--red:#e6261f;--amber:#ffb400;--day:#ffe590}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:0 12px 48px}
+header{background:var(--ink);color:var(--bg);padding:20px 16px 0}
+header .in{max-width:736px;margin:0 auto}
+h1{font:800 34px/1.05 Figtree,"Noto Sans TC",sans-serif;margin:0 0 4px}
+.who{color:color-mix(in srgb,var(--bg) 70%,transparent);font-size:14px}
+.next{margin-top:16px;background:var(--g);color:#fff;border-radius:18px 18px 0 0;padding:18px 20px 20px;position:relative;overflow:hidden}
+.next.b{background:var(--b)}.next.d{background:var(--day);color:#111}.next.none{background:#5d6570}
+.next small{display:block;font-size:14px;opacity:.85}
+.next .t{font:800 46px/1.05 Figtree,sans-serif;margin:6px 0 2px}
+.next .p{font-size:17px;font-weight:500}
+.next svg{position:absolute;right:-10px;bottom:-14px;width:150px;opacity:.22}
+.up{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--soft);border-radius:14px;padding:12px 14px;margin-top:14px}
+.up .txt{flex:1 1 180px;font-size:15px}
+.up .txt b{display:block}
+.up .txt span{color:var(--mute);font-size:13px}
+.file{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within{outline:3px solid var(--amber);outline-offset:2px}
+#msg{flex-basis:100%;font-size:14px}
+#msg:empty{display:none}
+.bar2{display:flex;align-items:center;gap:8px;padding:14px 0 6px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:22px;padding:2px;margin-left:auto}
+.seg button{min-height:40px;padding:0 14px;border:0;border-radius:20px;background:none;color:var(--ink);font:600 15px Figtree,"Noto Sans TC",sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.mnav{display:flex;align-items:center;gap:4px}
+.mnav b{font:800 22px Figtree,sans-serif;min-width:5.6em;text-align:center}
+.arrow{width:44px;height:44px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:700 20px Figtree,sans-serif;cursor:pointer}
+.arrow:disabled{opacity:.3;cursor:default}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 14px}
+.sum div{background:var(--soft);border-radius:12px;padding:10px 12px}
+.sum b{display:block;font:800 26px/1.1 Figtree,sans-serif}
+.sum span{font-size:13px;color:var(--mute)}
+.sum .g b{color:var(--g)}.sum .bb b{color:var(--b)}
+/* calendar */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .h{text-align:center;font-size:13px;color:var(--mute);padding:2px 0}
+.cal .h.we{color:var(--red)}
+.cell{position:relative;min-height:84px;border-radius:10px;background:var(--soft);padding:5px 4px 6px;text-align:center;border:2px solid transparent;cursor:pointer;color:var(--ink);font:inherit;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.15}
+.cell.blank{background:none;cursor:default}
+.cell .n{font:700 14px Figtree,sans-serif;padding:0 2px;border-radius:6px}
+.cell.red .n{color:var(--red)}
+.cell.red.G .n,.cell.red.B .n,.cell.red.X .n{font-weight:800;text-shadow:-.75px -.75px 0 #fff,.75px -.75px 0 #fff,-.75px .75px 0 #fff,.75px .75px 0 #fff,0 -.75px 0 #fff,0 .75px 0 #fff,-.75px 0 0 #fff,.75px 0 0 #fff}
+.cell .hn{font-size:11px;line-height:1.15;font-weight:700;color:var(--red);overflow-wrap:anywhere}
+.cell .s{font:800 15px Figtree,sans-serif;margin-top:2px}
+.cell .l{font-size:12px;font-weight:700;line-height:1.15;letter-spacing:-.3px}
+.cell .x{font-size:12px;font-weight:700;background:var(--amber);color:#111;border-radius:6px;padding:0 4px}
+.cell .o{font-size:13px;color:var(--mute);margin-top:4px}
+.cell .c{margin-top:auto;padding-top:2px;font:600 11px/1.15 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;opacity:.9}
+.cell.G{background:#8fd6ae;color:#111}.cell.B{background:#9dbcff;color:#111}.cell.X{background:var(--day);color:#111}
+.cell.lv{background:light-dark(#e4e6ea,#2a2f37);color:var(--mute)}
+.cell.today,.cell.today.sel{border-color:var(--red)}
+.cell.sel{border-color:var(--ink)}
+#det{margin-top:12px}
+#det:empty{display:none}
+.cell .top{align-self:stretch;display:flex;justify-content:space-between;align-items:center;gap:2px;flex-wrap:wrap}
+.cell .h9{background:#111;color:#fff;font:800 11px/1 Figtree,sans-serif;padding:2px 3px;border-radius:5px}
+.tag.h9t,#det .tag.h9t{background:#111;color:#fff}
+/* list */
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:58px 6px minmax(0,1fr);gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#det li{border:0;background:var(--soft);border-radius:12px;padding:10px 6px}
+li .d{text-align:center;line-height:1.1}
+li .d b{display:block;font:800 22px Figtree,sans-serif}
+li .d span{font-size:13px;color:var(--mute)}
+li.red .d b,li.red .d span{color:var(--red)}
+li .bar{align-self:stretch;border-radius:3px;background:var(--line)}
+li.G .bar{background:var(--g)}li.B .bar{background:var(--b)}li.X .bar{background:var(--day)}
+li .tm{font:700 19px/1.2 Figtree,sans-serif}
+li.off .tm{font-weight:500;color:var(--mute);font-size:16px}
+li .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--mute);margin-top:2px}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:13px;font-weight:700;background:var(--soft);color:var(--ink)}
+#det .tag{background:var(--bg)}
+.tag.loc-G,#det .tag.loc-G{background:var(--g);color:#fff}.tag.loc-B,#det .tag.loc-B{background:var(--b);color:#fff}
+.tag.sx,#det .tag.sx{background:var(--amber);color:#111}
+.tag.lv,#det .tag.lv{background:transparent;border:1.5px solid var(--red);color:var(--red)}
+li.today{background:color-mix(in srgb,var(--amber) 16%,transparent);border-radius:10px}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin:18px 0 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+details{margin-top:22px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;font-size:15px}
+details p{font-size:14px;color:var(--mute);margin:6px 0}
+label{display:block;font-size:14px;margin:10px 0 4px}
+textarea{font:15px/1.5 ui-monospace,Menlo,monospace;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%;max-width:420px}
+input[type=text]{font:16px Figtree,sans-serif;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%;max-width:260px}
+.ghost{min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:none;color:var(--ink);font:600 15px Figtree,"Noto Sans TC",sans-serif;cursor:pointer;margin-top:10px}
+[hidden]{display:none!important}
+@media(max-width:420px){.sum{grid-template-columns:repeat(2,minmax(0,1fr))}.next .t{font-size:40px}.cell .s{font-size:14px}.cell .l{font-size:11px}.cell{padding:3px 2px 4px;min-height:0;gap:0;line-height:1.05}.cell .s{margin-top:1px}.cell .c{font-size:10px;padding-top:1px}.cell .o{margin-top:2px}.cal{gap:3px}.cell .n{font-size:13px;padding:0 1px}.cell .h9{font-size:10px;padding:1px 2px}.cell .top{gap:1px}.mnav b{font-size:19px}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>我的班表</h1>
+  <div class="who" id="who">1504M0941 林秉賢</div>
+  <div class="next none" id="next"><small>下一班</small><div class="t">—</div><div class="p">讀取中…</div></div>
+</div></header>
+<main>
+  <section class="up">
+    <div class="txt"><b>有新的班表了？</b><span>上傳排班總表 Excel，自動找出你的班並產生月曆</span></div>
+    <label class="file">上傳 Excel<input type="file" id="xf" accept=".xlsx,.xls,.xlsm"></label>
+    <div id="msg" role="status"></div>
+  </section>
+
+  <div class="bar2">
+    <div class="mnav">
+      <button type="button" class="arrow" id="prev" aria-label="上個月">‹</button>
+      <b id="mt"></b>
+      <button type="button" class="arrow" id="nxt" aria-label="下個月">›</button>
+    </div>
+    <div class="seg" role="group" aria-label="檢視方式">
+      <button type="button" data-v="cal">月曆</button>
+      <button type="button" data-v="list">清單</button>
+    </div>
+  </div>
+  <div class="sum" id="sum"></div>
+
+  <div id="calv">
+    <div class="cal" id="cal"></div>
+    <ol id="det"></ol>
+  </div>
+  <ol id="list" hidden></ol>
+
+  <div class="legend"><span><i style="background:var(--g)"></i>G 崁頂</span><span><i style="background:var(--b)"></i>B 漁人碼頭</span><span><i style="background:var(--day)"></i>日 08:30–17:30</span></div>
+
+  <details>
+    <summary>設定</summary>
+    <p>上傳時用這個職工編號找你的那一列。上傳的班表會存在這支手機（這個瀏覽器）裡，下次打開還在；新上傳的月份會蓋過舊的同月份資料，其他月份保留。檔案只在這台裝置上讀取，不會傳到任何地方。</p>
+    <label for="eid">職工編號</label>
+    <input type="text" id="eid" value="1504M0941" autocomplete="off">
+    <br><button type="button" class="ghost" id="reset">清除已上傳的資料</button>
+    <label for="hol" style="margin-top:22px;font-weight:700">新增國定假日</label>
+    <p>已內建 115、116 年。之後的年度，等人事行政總處公布新年度的辦公日曆表後，在這裡每行輸入一天：日期＋空格＋節日名稱，例如「2028/1/1 元旦」，按「儲存假日」就會在月曆上變紅字並顯示節日名稱。也可以選擇一個這樣寫好的 .txt 或 .csv 檔。</p>
+    <textarea id="hol" rows="6" placeholder="2028/1/1 元旦&#10;2028/1/25 除夕"></textarea>
+    <br><button type="button" class="ghost" id="hsave">儲存假日</button>
+    <label class="ghost" style="display:inline-flex;align-items:center;position:relative;cursor:pointer">選擇檔案<input type="file" id="hf" accept=".txt,.csv" style="position:absolute;opacity:0;width:1px;height:1px"></label>
+    <div id="hmsg" role="status" style="font-size:14px;margin-top:6px"></div>
+  </details>
+</main>
+<script>
+{
+const BUILTIN={"2026-04-01":"日","2026-04-02":"日","2026-04-03":"R(國)","2026-04-04":"R","2026-04-05":"R","2026-04-06":"R(國)","2026-04-07":"日","2026-04-08":"日","2026-04-09":"日","2026-04-10":"日","2026-04-11":"R","2026-04-12":"R","2026-04-13":"日","2026-04-14":"日","2026-04-15":"日","2026-04-16":"日","2026-04-17":"日","2026-04-18":"R","2026-04-19":"R","2026-04-20":"日","2026-04-21":"日","2026-04-22":"日","2026-04-23":"日","2026-04-24":"日","2026-04-25":"R","2026-04-26":"R","2026-04-27":"2305G","2026-04-28":"2305G","2026-04-29":"2305G","2026-04-30":"2305G","2026-05-01":"R","2026-05-02":"1615G","2026-05-03":"1615G","2026-05-04":"1545G","2026-05-05":"1525G","2026-05-06":"1405B","2026-05-07":"R","2026-05-08":"1525G","2026-05-09":"1425G","2026-05-10":"1505G","2026-05-11":"1545G","2026-05-12":"R","2026-05-13":"R(國)","2026-05-14":"1627G","2026-05-15":"1605G","2026-05-16":"R","2026-05-17":"R","2026-05-18":"0627G(假)","2026-05-19":"0627G(假)","2026-05-20":"1155B","2026-05-21":"R","2026-05-22":"1627G","2026-05-23":"1525G","2026-05-24":"1615G","2026-05-25":"1525G","2026-05-26":"1505G訓","2026-05-27":"1545G","2026-05-28":"R","2026-05-29":"R","2026-05-30":"R","2026-05-31":"1547G","2026-06-01":"1645G","2026-06-02":"1525G","2026-06-03":"1545G","2026-06-04":"1605G","2026-06-05":"R","2026-06-06":"R","2026-06-07":"R","2026-06-08":"0627G","2026-06-09":"0645B","2026-06-10":"0605-1G","2026-06-11":"0605-4G訓","2026-06-12":"R","2026-06-13":"1525G","2026-06-14":"1547G","2026-06-15":"1645G","2026-06-16":"R","2026-06-17":"1357G","2026-06-18":"1155B","2026-06-19":"R","2026-06-20":"1547G","2026-06-21":"1615G","2026-06-22":"R","2026-06-23":"1525G","2026-06-24":"1627G","2026-06-25":"R","2026-06-26":"R(國)","2026-06-27":"R","2026-06-28":"1405G","2026-06-29":"1215G","2026-06-30":"1357G","2026-07-01":"R","2026-07-02":"0627G","2026-07-03":"0657G","2026-07-04":"0617G","2026-07-05":"R","2026-07-06":"0645B","2026-07-07":"0615G","2026-07-08":"0657G","2026-07-09":"R","2026-07-10":"0607G","2026-07-11":"0657G","2026-07-12":"0617G","2026-07-13":"R","2026-07-14":"0615G","2026-07-15":"1215G","2026-07-16":"R","2026-07-17":"0605-2G","2026-07-18":"0745G","2026-07-19":"0805G","2026-07-20":"0645B","2026-07-21":"R","2026-07-22":"0657G","2026-07-23":"0605-1G","2026-07-24":"R","2026-07-25":"0805G","2026-07-26":"0655G","2026-07-27":"0645B","2026-07-28":"0657G","2026-07-29":"R","2026-07-30":"0605-4G訓","2026-07-31":"0627G","2026-08-01":"0705G","2026-08-02":"R","2026-08-03":"R","2026-08-04":"R","2026-08-05":"0605-4G訓","2026-08-06":"0605-1G","2026-08-07":"0655G","2026-08-08":"0805G","2026-08-09":"R","2026-08-10":"R","2026-08-11":"R","2026-08-12":"0655G","2026-08-13":"0627G","2026-08-14":"0605-2G","2026-08-15":"0805G","2026-08-16":"1417B","2026-08-17":"R","2026-08-18":"0615G(假)","2026-08-19":"0627G(假)","2026-08-20":"R","2026-08-21":"1347G","2026-08-22":"1305G","2026-08-23":"1527B","2026-08-24":"R","2026-08-25":"R","2026-08-26":"0615G","2026-08-27":"0605-4G訓","2026-08-28":"0605-2G","2026-08-29":"R","2026-08-30":"1437B","2026-08-31":"1405B","2026-09-01":"1347G","2026-09-02":"R","2026-09-03":"1545G","2026-09-04":"1627G","2026-09-05":"1615G","2026-09-06":"R(國)","2026-09-07":"R","2026-09-08":"1155B","2026-09-09":"1405B","2026-09-10":"1545G","2026-09-11":"1545G","2026-09-12":"R(國)","2026-09-13":"R","2026-09-14":"1155B","2026-09-15":"1405B","2026-09-16":"1357G","2026-09-17":"1215G","2026-09-18":"1405B","2026-09-19":"R","2026-09-20":"R","2026-09-21":"R","2026-09-22":"1525G","2026-09-23":"1627G","2026-09-24":"1545G","2026-09-25":"R","2026-09-26":"1425G","2026-09-27":"1305G","2026-09-28":"1405G","2026-09-29":"1215G","2026-09-30":"1405B","2026-10-01":"R","2026-10-02":"R(國)","2026-10-03":"R(國)","2026-10-04":"0745G","2026-10-05":"0615G","2026-10-06":"R","2026-10-07":"0657G","2026-10-08":"0625G","2026-10-09":"0745G","2026-10-10":"0705G(+4)","2026-10-11":"R","2026-10-12":"0605-4G訓","2026-10-13":"0625G","2026-10-14":"0645B","2026-10-15":"0627G(假)","2026-10-16":"R","2026-10-17":"0635G","2026-10-18":"0645B","2026-10-19":"0605-1G","2026-10-20":"0625G","2026-10-21":"0615G","2026-10-22":"0605-2G","2026-10-23":"R","2026-10-24":"R","2026-10-25":"R","2026-10-26":"0527G","2026-10-27":"0515-1G","2026-10-28":"0515-1G","2026-10-29":"0535G-3","2026-10-30":"R","2026-10-31":"R","2026-11-01":"0527G(假)","2026-11-02":"0515G-2","2026-11-03":"0547G","2026-11-04":"R","2026-11-05":"0735B","2026-11-06":"0747G","2026-11-07":"R","2026-11-08":"R","2026-11-09":"R","2026-11-10":"0735B(假)","2026-11-11":"0705G(假)","2026-11-12":"0547G(假)","2026-11-13":"0715G","2026-11-14":"0647G","2026-11-15":"R","2026-11-16":"0557G","2026-11-17":"0535G-1","2026-11-18":"0515G-1","2026-11-19":"0607G","2026-11-20":"R","2026-11-21":"0527G","2026-11-22":"0755G","2026-11-23":"0515G-2","2026-11-24":"0535G-2","2026-11-25":"0607G","2026-11-26":"0617G","2026-11-27":"R","2026-11-28":"R","2026-11-29":"日(休)","2026-11-30":"R","2026-12-01":"R","2026-12-02":"0557G","2026-12-03":"0617G","2026-12-04":"0515G-1","2026-12-05":"0607G(假)","2026-12-06":"R","2026-12-07":"日(休)","2026-12-08":"日(休)","2026-12-09":"日(休)","2026-12-10":"0607G","2026-12-11":"0607G","2026-12-12":"R","2026-12-13":"日(休)","2026-12-14":"日(休)","2026-12-15":"日(休)","2026-12-16":"R(國)","2026-12-17":"R","2026-12-18":"R","2026-12-19":"日(休)","2026-12-20":"日(休)","2026-12-21":"R","2026-12-22":"0557G","2026-12-23":"0607G(假)","2026-12-24":"日","2026-12-25":"R","2026-12-26":"R","2026-12-27":"R","2026-12-28":"日","2026-12-29":"日","2026-12-30":"日"};
+const ME='1504M0941';
+const LOC={G:'崁頂',B:'漁人碼頭'},SH={G:'崁頂',B:'漁人'};
+const HRS={'5':8,'7':9};
+const WD='日一二三四五六';
+const HOL={
+'2026-01-01':'元旦','2026-02-14':'春節','2026-02-15':'除夕前一日','2026-02-16':'除夕','2026-02-17':'春節初一','2026-02-18':'春節初二','2026-02-19':'春節初三','2026-02-20':'春節補假','2026-02-27':'和平紀念日補假','2026-02-28':'和平紀念日','2026-04-03':'兒童節補假','2026-04-04':'兒童節','2026-04-05':'清明節','2026-04-06':'清明節補假','2026-05-01':'勞動節','2026-06-19':'端午節','2026-09-25':'中秋節','2026-09-28':'教師節','2026-10-09':'國慶日補假','2026-10-10':'國慶日','2026-10-25':'光復節','2026-10-26':'光復節補假','2026-12-25':'行憲紀念日',
+'2027-01-01':'元旦','2027-02-04':'除夕前一日','2027-02-05':'除夕','2027-02-06':'春節初一','2027-02-07':'春節初二','2027-02-08':'春節初三','2027-02-09':'春節補假','2027-02-10':'春節補假','2027-02-28':'和平紀念日','2027-03-01':'和平紀念日補假','2027-04-04':'兒童節','2027-04-05':'清明節','2027-04-06':'兒童節補假','2027-04-30':'勞動節補假','2027-05-01':'勞動節','2027-06-09':'端午節','2027-09-15':'中秋節','2027-09-28':'教師節','2027-10-10':'國慶日','2027-10-11':'國慶日補假','2027-10-25':'光復節','2027-12-24':'行憲紀念日補假','2027-12-25':'行憲紀念日','2027-12-31':'元旦補假'};
+const hol=k=>HOLU[k]||HOL[k];
+const red=x=>x.wd===0||x.wd===6||!!hol(x.k);
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let HOLU=ls.get('holidays')||{};
+let store=ls.get('shifts')||{};
+const base=id=>!id||id===ME?BUILTIN:{};
+let data={},months=[];
+function rebuild(){
+  data=Object.assign({},base(store.id),store.data||{});
+  months=[...new Set(Object.keys(data).map(k=>k.slice(0,7)))].sort();
+}
+rebuild();
+if(store.id)$('eid').value=store.id;
+if(store.name)$('who').textContent=store.id+' '+store.name;
+
+function parse(raw){
+  const s=String(raw).trim();
+  const all=[...s.matchAll(/(\d{2})(\d)(\d)(-\d)?([A-Z]+)?(-\d)?/g)];
+  const m=all[all.length-1];
+  const notes=[];
+  if(/\(假\)|請假/.test(s))notes.push('請假');
+  if(/訓/.test(s))notes.push('訓練');
+  const plus=s.match(/\(\+(\d+)\)/);if(plus)notes.push('加班 +'+plus[1]+'h');
+  if(/運/.test(s))notes.push('運');
+  if(/跟/.test(s))notes.push('跟車');
+  if(/備/.test(s))notes.push('備勤');
+  if(/^日(\((假|公差)\))?$/.test(s))return{raw:s,start:'08:30',end:'17:30',h:9,loc:'D',suffix:'',notes,leave:notes.includes('請假')};
+  if(!m)return{raw:s,off:/^R|^日\(休\)$/.test(s),notes};
+  const hh=+m[1],mm=+m[2]*10,h=HRS[m[3]];
+  const loc=m[5]||'';
+  const suffix=m[4]||m[6]||'';
+  let end='';
+  if(h){const t=hh*60+mm+h*60;end=pad(Math.floor(t/60)%24)+':'+pad(t%60)}
+  return{raw:s,start:pad(hh)+':'+pad(mm),end,h,loc,suffix,notes,leave:notes.includes('請假')};
+}
+
+const today=new Date();const tk=key(today);
+let cur=months.includes(tk.slice(0,7))?tk.slice(0,7):months[months.length-1];
+let view=ls.get('view')||'cal';
+let sel=tk;
+
+function days(){
+  const [y,mo]=cur.split('-').map(Number);
+  const n=new Date(y,mo,0).getDate();const out=[];
+  for(let d=1;d<=n;d++){
+    const dt=new Date(y,mo-1,d),k=key(dt),raw=data[k];
+    out.push({d,k,wd:dt.getDay(),raw,p:raw==null?null:parse(raw)});
+  }
+  return out;
+}
+const kind=p=>!p||!p.start?'off':(p.loc==='G'||p.loc==='B'?p.loc:'X');
+
+function rowHTML(x){
+  const cls=[];if(red(x))cls.push('red');if(x.k===tk)cls.push('today');
+  let main,meta=[];const p=x.p;
+  if(!p){main='沒有資料';cls.push('off')}
+  else{
+    cls.push(kind(p));
+    if(p.start){
+      main=p.start+(p.end?' – '+p.end:'');
+      if(p.loc!=='D')meta.push(`<span class="tag loc-${esc(p.loc)}">${esc(LOC[p.loc]||p.loc||'地點?')}</span>`);
+      meta.push(p.h===9&&!p.leave?'<span class="tag h9t">9 小時</span>':`<span>${p.h?p.h+' 小時':'時數?'}</span>`);
+    }else main=p.off?'休假':'無排班時間';
+    if(hol(x.k))meta.unshift(`<span class="tag lv">${esc(hol(x.k))}</span>`);
+    p.notes.forEach(t=>meta.push(`<span class="tag${t==='請假'?' lv':''}">${esc(t)}</span>`));
+    meta.push(`<span class="code">${esc(p.raw)}</span>`);
+  }
+  return `<li class="${cls.join(' ')}"><div class="d"><b>${x.d}</b><span>週${WD[x.wd]}</span></div><div class="bar"></div><div><div class="tm">${esc(main)}</div><div class="meta">${meta.join('')}</div></div></li>`;
+}
+
+function render(){
+  const i=months.indexOf(cur);
+  $('prev').disabled=i<=0;$('nxt').disabled=i>=months.length-1;
+  const [y,mo]=cur?cur.split('-').map(Number):[today.getFullYear(),today.getMonth()+1];
+  $('mt').textContent=y+' 年 '+mo+' 月';
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
+  $('calv').hidden=view!=='cal';$('list').hidden=view!=='list';
+  if(!cur){$('sum').innerHTML='';$('cal').innerHTML='';$('list').innerHTML='';return}
+  const ds=days();
+  let work=0,hours=0,cG=0,cB=0;
+  ds.forEach(({p})=>{if(p&&p.start&&!p.leave){work++;hours+=p.h||0;if(p.loc==='G')cG++;if(p.loc==='B')cB++}});
+  $('sum').innerHTML=`<div><b>${work}</b><span>上班天數</span></div><div><b>${hours}</b><span>總時數</span></div><div class="g"><b>${cG}</b><span>崁頂</span></div><div class="bb"><b>${cB}</b><span>漁人碼頭</span></div>`;
+  if(view==='list'){$('list').innerHTML=ds.map(rowHTML).join('');return}
+  let h=[...WD].map((w,j)=>`<div class="h${j===0||j===6?' we':''}">${w}</div>`).join('');
+  for(let j=0;j<ds[0].wd;j++)h+='<div class="cell blank"></div>';
+  for(const x of ds){
+    const p=x.p,k=kind(p),cls=['cell'];
+    if(p&&p.start)cls.push(p.leave?'lv':k);
+    if(red(x))cls.push('red');
+    if(x.k===tk)cls.push('today');
+    if(x.k===sel)cls.push('sel');
+    const nine=p&&p.start&&p.h===9&&!p.leave;
+    let inner=`<span class="top"><span class="n">${x.d}</span>${nine?'<span class="h9">9h</span>':''}</span>`;
+    if(hol(x.k))inner+=`<span class="hn">${esc(hol(x.k))}</span>`;
+    if(p&&p.start){
+      inner+=`<span class="s">${esc(p.start)}</span>${p.leave?'<span class="l">請假</span>':p.loc==='D'?'':`<span class="l">${esc(LOC[p.loc]||p.loc)}</span>`}`;
+    }else if(p&&p.off)inner+=`<span class="o">休</span>`;
+    if(p)inner+=`<span class="c">${esc(p.raw)}</span>`;
+    h+=`<button type="button" class="${cls.join(' ')}" data-k="${x.k}" aria-label="${mo}月${x.d}日">${inner}</button>`;
+  }
+  $('cal').innerHTML=h;
+  const sx=ds.find(x=>x.k===sel);
+  $('det').innerHTML=sx?rowHTML(sx):'';
+}
+
+function renderNext(){
+  const el=$('next');
+  const ks=Object.keys(data).filter(k=>k>=tk).sort();
+  const nowMin=today.getHours()*60+today.getMinutes();
+  for(const k of ks){
+    const p=parse(data[k]);
+    if(!p.start||p.leave)continue;
+    if(k===tk){const [h,m]=p.start.split(':').map(Number);if(h*60+m+(p.h||8)*60<nowMin)continue}
+    const [y,mo,d]=k.split('-').map(Number);const dt=new Date(y,mo-1,d);
+    const diff=Math.round((dt-new Date(today.getFullYear(),today.getMonth(),today.getDate()))/864e5);
+    const when=diff===0?'今天':diff===1?'明天':diff===2?'後天':diff+' 天後';
+    el.className='next'+(p.loc==='B'?' b':p.loc==='D'?' d':'');
+    el.innerHTML=`<small>下一班 · ${when} · ${mo}/${d}（週${WD[dt.getDay()]}）</small><div class="t">${esc(p.start)}${p.end?' – '+esc(p.end):''}</div><div class="p">${p.loc==='D'?'日班':esc(LOC[p.loc]||p.loc)} · ${p.h?p.h+' 小時':''}${p.suffix?' · '+esc(p.suffix):''}${p.notes.length?' · '+esc(p.notes.join('、')):''}</div><svg viewBox="0 0 100 60" aria-hidden="true"><rect x="4" y="6" width="92" height="40" rx="10" fill="#fff"/><rect x="12" y="14" width="18" height="14" rx="3" fill="currentColor"/><rect x="36" y="14" width="18" height="14" rx="3" fill="currentColor"/><rect x="60" y="14" width="18" height="14" rx="3" fill="currentColor"/><circle cx="24" cy="50" r="6" fill="#fff"/><circle cx="76" cy="50" r="6" fill="#fff"/></svg>`;
+    return;
+  }
+  el.className='next none';el.innerHTML='<small>下一班</small><div class="t">—</div><div class="p">目前班表裡沒有之後的班，請上傳新的 Excel</div>';
+}
+
+$('prev').addEventListener('click',()=>{const i=months.indexOf(cur);if(i>0){cur=months[i-1];render()}});
+$('nxt').addEventListener('click',()=>{const i=months.indexOf(cur);if(i<months.length-1){cur=months[i+1];render()}});
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;ls.set('view',view);render()});
+$('cal').addEventListener('click',e=>{const b=e.target.closest('button.cell');if(!b)return;sel=b.dataset.k;render()});
+document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('nxt').click()});
+function holText(){return Object.keys(HOLU).sort().map(k=>k.replace(/-0?/g,'/')+' '+HOLU[k]).join('\n')}
+$('hol').value=holText();
+function saveHol(txt){
+  const out={};let bad=0;
+  for(const line of txt.split(/\r?\n/)){
+    const t=line.trim();if(!t)continue;
+    const m=t.match(/^(\d{4})\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})日?[\s,，、\t]*(.*)$/);
+    if(!m){bad++;continue}
+    out[m[1]+'-'+pad(+m[2])+'-'+pad(+m[3])]=(m[4]||'國定假日').replace(/^["']|["']$/g,'').trim()||'國定假日';
+  }
+  HOLU=out;ls.set('holidays',HOLU);$('hol').value=holText();render();
+  $('hmsg').textContent='已儲存 '+Object.keys(out).length+' 天'+(bad?'，有 '+bad+' 行看不懂已略過（格式：2028/1/1 元旦）':'')+'。';
+}
+$('hsave').addEventListener('click',()=>saveHol($('hol').value));
+$('hf').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();$('hol').value=($('hol').value?$('hol').value+'\n':'')+t;saveHol($('hol').value);e.target.value=''});
+$('reset').addEventListener('click',()=>{store={};try{localStorage.removeItem('shifts')}catch(e){}
+  $('eid').value=ME;$('who').textContent=ME+' 林秉賢';rebuild();if(!months.includes(cur))cur=months[months.length-1];render();renderNext();$('msg').textContent='已清除上傳的資料，回到內建班表。'});
+
+function loadXLSX(){
+  return new Promise((ok,bad)=>{if(window.XLSX)return ok();const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>bad(new Error('無法載入 Excel 讀取元件，請確認網路連線'));document.head.appendChild(s)});
+}
+$('xf').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const id=$('eid').value.trim();const msg=$('msg');
+  try{
+    msg.textContent='讀取中…（檔案較大，手機上可能需要幾秒）';
+    await loadXLSX();
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+    const got={};let name='';const found=[];
+    for(const sn of wb.SheetNames){
+      if(!/班表$/.test(sn))continue;
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
+      const hdr=rows.slice(0,6).find(r=>r&&r[0]==='排班月份'&&/^\d{6}(\.0+)?$/.test(String(r[1])));
+      if(!hdr)continue;
+      const ym=String(hdr[1]).slice(0,6),y=+ym.slice(0,4),mo=+ym.slice(4);
+      const row=rows.find(r=>r&&String(r[0]).trim()===id);
+      if(!row)continue;
+      name=String(row[1]||'').trim();found.push(y+'-'+pad(mo));
+      const n=new Date(y,mo,0).getDate();
+      for(let d=1;d<=n;d++){const c=row[1+d];if(c!=null&&String(c).trim())got[y+'-'+pad(mo)+'-'+pad(d)]=String(c).trim()}
+    }
+    if(!found.length){msg.textContent='在這個檔案裡找不到職工編號 '+id+'，請確認編號是否正確，或檔案是否為排班總表。';return}
+    const prev=store.id===id||(!store.id&&id===ME)?(store.data||{}):{};
+    const merged=Object.assign({},prev);
+    for(const k of Object.keys(merged))if(found.includes(k.slice(0,7)))delete merged[k];
+    Object.assign(merged,got);
+    store={id,name,data:merged};ls.set('shifts',store);
+    $('who').textContent=id+' '+name;
+    rebuild();
+    const newest=found.sort().at(-1);
+    cur=months.includes(tk.slice(0,7))&&newest<=tk.slice(0,7)?tk.slice(0,7):newest;
+    render();renderNext();
+    msg.textContent='已產生班表：找到 '+found.length+' 個月（最新 '+(+newest.slice(5))+' 月）。';
+  }catch(err){msg.textContent='讀取失敗：'+err.message}
+  e.target.value='';
+});
+render();renderNext();
+}
+</script>
+</body>
+</html>
